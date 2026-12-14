@@ -743,6 +743,16 @@ impl Sidebar {
                                     );
                                     ui.separator();
 
+                                    let qualified = crate::db::query::qualified_name(&schema_name, &table_name);
+                                    if ui
+                                        .button(i18n.table_menu_copy_name())
+                                        .on_hover_text(RichText::new(&qualified).monospace())
+                                        .clicked()
+                                    {
+                                        ui.ctx().copy_text(qualified);
+                                        ui.close_menu();
+                                    }
+
                                     // ── Script generation ─────────────────
                                     ui.menu_button(i18n.table_menu_generate_script(), |ui| {
                                         for (label, kind) in [

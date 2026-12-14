@@ -40,12 +40,20 @@ pub fn parse_text_cell(s: &str) -> CellValue {
     if s == "f" {
         return CellValue::Boolean(false);
     }
-    // Try integer, then float.
+    // Try integer, then float — but only accept the number if it round-trips
+    // exactly. "000010" must stay Text (it lives in a `text` column with its
+    // padding intact), so we don't strip leading zeros by re-formatting.
+    // Same for "+10", "1e5", "0.10", and integers too big for i64.
     if let Ok(i) = s.parse::<i64>() {
-        return CellValue::Integer(i);
+        if i.to_string() == s {
+            return CellValue::Integer(i);
+        }
     }
     if let Ok(f) = s.parse::<f64>() {
-        return CellValue::Float(f);
+        let rendered = f.to_string();
+        if rendered == s {
+            return CellValue::Float(f);
+        }
     }
     CellValue::Text(s.into())
 }
@@ -53,6 +61,39 @@ pub fn parse_text_cell(s: &str) -> CellValue {
 /// Always-quoted SQL identifier (`"name"`, embedded `"` doubled).
 pub fn quote_ident(s: &str) -> String {
     format!("\"{}\"", s.replace('"', "\"\""))
+}
+
+/// PostgreSQL keywords that can't be used as a bare table/schema name:
+/// the "reserved" and "reserved (can be function or type)" categories.
+const RESERVED_KEYWORDS: &[&str] = &[
+    "all", "analyse", "analyze", "and", "any", "array", "as", "asc", "asymmetric",
+    "authorization", "binary", "both", "case", "cast", "check", "collate", "collation",
+    "column", "concurrently", "constraint", "create", "cross", "current_catalog",
+    "current_date", "current_role", "current_schema", "current_time", "current_timestamp",
+    "current_user", "default", "deferrable", "desc", "distinct", "do", "else", "end",
+    "except", "false", "fetch", "for", "foreign", "freeze", "from", "full", "grant",
+    "group", "having", "ilike", "in", "initially", "inner", "intersect", "into", "is",
+    "isnull", "join", "lateral", "leading", "left", "like", "limit", "localtime",
+    "localtimestamp", "natural", "not", "notnull", "null", "offset", "on", "only", "or",
+    "order", "outer", "overlaps", "placing", "primary", "references", "returning",
+    "right", "select", "session_user", "similar", "some", "symmetric", "system_user",
+    "table", "tablesample", "then", "to", "trailing", "true", "union", "unique", "user",
+    "using", "variadic", "verbose", "when", "where", "window", "with",
+];
+
+/// Identifier as it should be typed in SQL: bare when it is a plain lower-case
+/// name (`users`), double-quoted otherwise (`"Users"`, `"order"`, `"my table"`).
+pub fn quote_ident_if_needed(s: &str) -> String {
+    let mut chars = s.chars();
+    let plain = matches!(chars.next(), Some(c) if c.is_ascii_lowercase() || c == '_')
+        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_' || c == '$')
+        && !RESERVED_KEYWORDS.contains(&s);
+    if plain { s.to_owned() } else { quote_ident(s) }
+}
+
+/// `schema.table` reference for pasting into a query, quoting each part only if needed.
+pub fn qualified_name(schema: &str, table: &str) -> String {
+    format!("{}.{}", quote_ident_if_needed(schema), quote_ident_if_needed(table))
 }
 
 /// SQL string literal (`'text'`, embedded `'` doubled). Assumes
@@ -210,6 +251,46 @@ impl QueryResult {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parse_text_cell_keeps_leading_zeros_as_text() {
+        // "-0" is fine as float: -0.0 formats back to "-0" (lossless).
+        assert!(matches!(parse_text_cell("-0"), CellValue::Float(_)));
+        assert!(matches!(parse_text_cell("000010"), CellValue::Text(_)));
+        assert_eq!(parse_text_cell("000010").to_string(), "000010");
+        // But plain numbers still get typed.
+        assert!(matches!(parse_text_cell("10"), CellValue::Integer(_)));
+        assert!(matches!(parse_text_cell("-10"), CellValue::Integer(_)));
+        assert!(matches!(parse_text_cell("0"), CellValue::Integer(_)));
+        assert!(matches!(parse_text_cell("1.5"), CellValue::Float(_)));
+        // Booleans in text protocol stay booleans.
+        assert!(matches!(parse_text_cell("t"), CellValue::Boolean(true)));
+        assert!(matches!(parse_text_cell("f"), CellValue::Boolean(false)));
+    }
+
+    #[test]
+    fn parse_text_cell_rejects_lossy_numeric_forms() {
+        // These all round-trip lossily (or aren't canonical) → keep raw text.
+        for s in ["+10", "1e5", "0.10", "99999999999999999999", "0x10"] {
+            assert!(matches!(parse_text_cell(s), CellValue::Text(_)), "expected text for {s}");
+            assert_eq!(parse_text_cell(s).to_string(), s);
+        }
+        // "inf"/"NaN" round-trip losslessly as f64 → typed as floats.
+        assert!(matches!(parse_text_cell("inf"), CellValue::Float(_)));
+        assert!(matches!(parse_text_cell("NaN"), CellValue::Float(_)));
+    }
+
+    #[test]
+    fn qualified_name_quotes_only_when_needed() {
+        assert_eq!(qualified_name("public", "users"), "public.users");
+        assert_eq!(qualified_name("app_v2", "_log$1"), "app_v2._log$1");
+        assert_eq!(qualified_name("public", "Users"), "public.\"Users\"");
+        assert_eq!(qualified_name("public", "order"), "public.\"order\"");
+        assert_eq!(qualified_name("My Schema", "t"), "\"My Schema\".t");
+        assert_eq!(qualified_name("public", "1abc"), "public.\"1abc\"");
+        assert_eq!(qualified_name("public", "çay"), "public.\"çay\"");
+        assert_eq!(qualified_name("public", r#"we"ird"#), r#"public."we""ird""#);
+    }
 
     #[test]
     fn quoting_escapes_embedded_quotes() {

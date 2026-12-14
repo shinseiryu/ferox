@@ -575,6 +575,14 @@ fn render_cell(ui: &mut egui::Ui, cell: &CellValue, null_color: egui::Color32) {
                 );
             });
         }
+        CellValue::Text(s) if is_decimal_literal(s) => {
+            // numeric(p,s) values like "10.50" stay Text to keep their digits
+            // (see `parse_text_cell`), but must line up with the Float cells
+            // of the same column.
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.add(egui::Label::new(egui::RichText::new(s.as_ref()).color(theme::NUMBER)).truncate());
+            });
+        }
         CellValue::Text(s) if crate::ui::syntax::looks_like_json(s) => {
             // Just a visual hint here — full pretty-print happens in the "View
             // Full Value" popup (double-click), not in the narrow grid cell.
@@ -586,23 +594,107 @@ fn render_cell(ui: &mut egui::Ui, cell: &CellValue, null_color: egui::Color32) {
     }
 }
 
+/// Text that reads as an amount: `-?(0|[1-9][0-9]*)(\.[0-9]+)?`. This is what
+/// PostgreSQL prints for numeric/decimal values that `parse_text_cell` keeps as
+/// Text ("10.50", "43.000", or integers beyond i64). Leading-zero strings such as
+/// "000010" or "0010000007" are identifiers (SAP order/item numbers, zip codes)
+/// and deliberately stay left-aligned, as do "+10", "1e5" and "0x10".
+fn is_decimal_literal(s: &str) -> bool {
+    let s = s.strip_prefix('-').unwrap_or(s);
+    let (int, frac) = match s.split_once('.') {
+        Some((i, f)) => (i, Some(f)),
+        None => (s, None),
+    };
+    let int_ok = int == "0"
+        || (int.bytes().next().is_some_and(|b| (b'1'..=b'9').contains(&b))
+            && int.bytes().all(|b| b.is_ascii_digit()));
+    let frac_ok = frac.is_none_or(|f| !f.is_empty() && f.bytes().all(|b| b.is_ascii_digit()));
+    int_ok && frac_ok
+}
+
+/// Numeric value of a cell for sorting. Text counts too when it is a plain
+/// number literal: `parse_text_cell` keeps non-canonical numbers ("10.50" from a
+/// `numeric(10,2)` column, "000010") as Text, so one column can mix Float and
+/// Text cells and must still sort numerically.
+fn sort_number(cell: &CellValue) -> Option<f64> {
+    match cell {
+        CellValue::Integer(i) => Some(*i as f64),
+        CellValue::Float(f) => Some(*f),
+        CellValue::Text(s) => {
+            let b = s.as_bytes();
+            // Require a leading digit (after an optional sign / dot) so words like
+            // "inf" or "NaN" in a text column stay text.
+            let starts_numeric = match b {
+                [d, ..] if d.is_ascii_digit() => true,
+                [b'-' | b'+' | b'.', d, ..] if d.is_ascii_digit() => true,
+                [b'-' | b'+', b'.', d, ..] if d.is_ascii_digit() => true,
+                _ => false,
+            };
+            if !starts_numeric {
+                return None;
+            }
+            s.parse::<f64>().ok().filter(|f| f.is_finite())
+        }
+        _ => None,
+    }
+}
+
+/// Total order (required: `sort_by` may panic on an inconsistent comparator):
+/// NULL < numbers (by value, ties by text) < everything else (by text).
 fn compare_cells(a: &CellValue, b: &CellValue) -> std::cmp::Ordering {
     use std::cmp::Ordering;
     match (a, b) {
-        (CellValue::Null, CellValue::Null) => Ordering::Equal,
-        (CellValue::Null, _) => Ordering::Less,
-        (_, CellValue::Null) => Ordering::Greater,
-        (CellValue::Integer(x), CellValue::Integer(y)) => x.cmp(y),
-        (CellValue::Float(x), CellValue::Float(y)) => {
-            x.partial_cmp(y).unwrap_or(Ordering::Equal)
-        }
-        _ => a.to_string().cmp(&b.to_string()),
+        (CellValue::Null, CellValue::Null) => return Ordering::Equal,
+        (CellValue::Null, _) => return Ordering::Less,
+        (_, CellValue::Null) => return Ordering::Greater,
+        // No exact i64 fast path: mixing it with the f64-then-text tie-break
+        // below breaks transitivity for |n| > 2^53.
+        _ => {}
+    }
+    match (sort_number(a), sort_number(b)) {
+        (Some(x), Some(y)) => x.total_cmp(&y).then_with(|| a.to_string().cmp(&b.to_string())),
+        (Some(_), None) => Ordering::Less,
+        (None, Some(_)) => Ordering::Greater,
+        (None, None) => a.to_string().cmp(&b.to_string()),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn decimal_literals_align_right_but_padded_ids_do_not() {
+        for s in ["10.50", "43.000", "0.10", "-3.75", "0", "99999999999999999999", "-0.5"] {
+            assert!(is_decimal_literal(s), "{s} should align right");
+        }
+        for s in ["000010", "0010000007", "00", "007.5", "+10", "1e5", "0x10", "10.", ".5", "-", "", "1.2.3", "ABC-7", "1 000"] {
+            assert!(!is_decimal_literal(s), "{s} should stay left");
+        }
+    }
+
+    #[test]
+    fn compare_cells_sorts_mixed_numeric_text_numerically() {
+        use crate::db::query::parse_text_cell;
+        // A numeric(10,2) column: "10.25" parses as Float, "10.50"/"5.00" stay Text.
+        let mut cells: Vec<CellValue> =
+            ["10.50", "9.5", "5.00", "10.25", "abc", "000010"].iter().map(|s| parse_text_cell(s)).collect();
+        cells.push(CellValue::Null);
+        cells.sort_by(compare_cells);
+        let out: Vec<String> = cells.iter().map(|c| c.to_string()).collect();
+        assert_eq!(out, ["", "5.00", "9.5", "000010", "10.25", "10.50", "abc"]);
+        // Every triple must be consistent (sort_by may panic otherwise).
+        for a in &cells {
+            for b in &cells {
+                assert_eq!(compare_cells(a, b), compare_cells(b, a).reverse());
+                for c in &cells {
+                    if compare_cells(a, b).is_le() && compare_cells(b, c).is_le() {
+                        assert!(compare_cells(a, c).is_le());
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn filter_target_rows_widens_to_the_selection_only_when_inside_it() {

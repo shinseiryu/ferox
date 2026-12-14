@@ -423,6 +423,7 @@ impl I18n {
     pub fn schema_menu_er(&self) -> &'static str { self.t("\u{EB58}  View ER Diagram", "\u{EB58}  ER Diyagramını Gör") }
     pub fn schema_menu_refresh(&self) -> &'static str { self.t("\u{E094}  Refresh", "\u{E094}  Yenile") }
     pub fn table_menu_generate_script(&self) -> &'static str { self.t("\u{E914}  Generate Script", "\u{E914}  Script Oluştur") }
+    pub fn table_menu_copy_name(&self) -> &'static str { self.t("\u{E1CA}  Copy qualified name", "\u{E1CA}  Nitelikli Adı Kopyala") }
     pub fn table_menu_browse(&self) -> &'static str { self.t("\u{E476}  Browse rows", "\u{E476}  Satırlara Gözat") }
     pub fn table_menu_edit(&self) -> &'static str { self.t("\u{E3B4}  Edit Table…", "\u{E3B4}  Tabloyu Düzenle…") }
     pub fn table_menu_import_csv(&self) -> &'static str { self.t("\u{E20C}  Import CSV…", "\u{E20C}  CSV İçe Aktar…") }

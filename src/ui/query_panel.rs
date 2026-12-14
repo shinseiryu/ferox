@@ -283,12 +283,16 @@ impl FilterOp {
         !matches!(self, FilterOp::IsNull | FilterOp::IsNotNull)
     }
 
-    /// Render a single value literal — unquoted if it parses as a plain number,
-    /// quoted (and escaped) otherwise. Matches the heuristic already used by
-    /// `parse_text_cell` in `db/query.rs` for consistency.
+    /// Render a single value literal — unquoted only if it's a canonical number
+    /// that round-trips exactly (same rule as `parse_text_cell` in `db/query.rs`),
+    /// quoted (and escaped) otherwise. Quoting is always safe in PostgreSQL:
+    /// an untyped string literal is coerced to the column's type, so `= '000010'`
+    /// works for both text and integer columns.
     fn render_value(val: &str) -> String {
         let trimmed = val.trim();
-        if trimmed.parse::<f64>().is_ok() {
+        let canonical_number = trimmed.parse::<i64>().map(|i| i.to_string() == trimmed).unwrap_or(false)
+            || trimmed.parse::<f64>().map(|f| f.to_string() == trimmed).unwrap_or(false);
+        if canonical_number {
             trimmed.to_string()
         } else {
             format!("'{}'", sql_quote(trimmed))
