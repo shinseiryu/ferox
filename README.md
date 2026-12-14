@@ -168,18 +168,9 @@ Download the latest release for your platform from the [Releases page](https://g
 | Platform | File | Format |
 |----------|------|--------|
 | Windows 10+ | `ferox-windows-x64.exe` | standalone `.exe` |
-| macOS 12+ (Intel + Apple Silicon) | `ferox-macos-universal.dmg` | disk image containing `Ferox.app` |
 | Linux x86\_64 | `ferox-linux-x64.tar.gz` | tarball containing the `ferox` binary |
 
-### macOS — first launch
-
-Open the `.dmg` and drag `Ferox.app` to Applications (or run it straight from the mounted volume). macOS may still block it with an "unidentified developer" warning because Ferox is not notarized — if so, clear the quarantine flag:
-
-```bash
-xattr -rd com.apple.quarantine /Applications/Ferox.app
-```
-
-Then double-click to launch.
+This fork doesn't publish macOS builds for now — build from source (see below), or use [upstream's releases](https://github.com/frkdrgt/ferox/releases).
 
 ### Linux — first launch
 

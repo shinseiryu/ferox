@@ -21,7 +21,9 @@ after merging a new upstream release, restart at `<new base>+shinsei.1`.
   `release.yml` fails without it) and a CHANGELOG entry, then push the tag `v<version>`
 - `update.rs` checks `shinseiryu/ferox` releases; `is_newer()` compares the upstream base first,
   then the `+shinsei.<n>` revision
-- macOS `.app` version keys drop the `+…` suffix (Apple requires numeric); bundle ID `com.shinseiryu.ferox`
+- Releases are Linux + Windows only — macOS is out of scope for now (GitHub never acquired a macOS
+  runner). To restore, take the `build-macos` job from `release.yml` at 0ef2597: it drops the `+…`
+  suffix from Apple version keys (must be numeric) and uses bundle ID `com.shinseiryu.ferox`
 - crates.io name `ferox-pg` belongs to upstream — the fork is not published there
 - Version string: `update::CURRENT_VERSION`; `ferox --version` / `-V` prints it and exits before the logger
   starts (`main.rs`; on Windows it first attaches to the parent console — GUI subsystem has no stdout)

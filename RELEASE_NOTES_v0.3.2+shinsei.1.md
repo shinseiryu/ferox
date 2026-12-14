@@ -39,5 +39,6 @@ The About window shows the fork version alongside the upstream version it is bas
 | Platform | File |
 |---|---|
 | Windows x64 | `ferox-windows-x64.exe` |
-| macOS (Intel + Apple Silicon) | `ferox-macos-universal.dmg` |
 | Linux x64 | `ferox-linux-x64.tar.gz` |
+
+macOS builds aren't published by this fork for now; build from source or use upstream's releases.

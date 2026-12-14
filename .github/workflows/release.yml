@@ -39,71 +39,8 @@ jobs:
           files: ferox-windows-x64.exe
           body_path: RELEASE_NOTES_${{ github.ref_name }}.md
 
-  # ── macOS Universal (Intel + Apple Silicon) ──────────────────────────────────
-  build-macos:
-    name: macOS Universal
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: x86_64-apple-darwin,aarch64-apple-darwin
-
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            target
-          key: macos-${{ hashFiles('Cargo.lock') }}
-
-      - name: Build x86_64
-        run: cargo build --release --target x86_64-apple-darwin
-
-      - name: Build arm64
-        run: cargo build --release --target aarch64-apple-darwin
-
-      - name: Create universal binary
-        run: |
-          lipo -create \
-            target/x86_64-apple-darwin/release/ferox \
-            target/aarch64-apple-darwin/release/ferox \
-            -output ferox-universal
-
-      - name: Create .app bundle + DMG
-        run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          # Fork tags are v<upstream>+shinsei.<n>; Apple version keys must be numeric.
-          VERSION="${VERSION%%+*}"
-          APP="Ferox.app"
-          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-          cp ferox-universal "$APP/Contents/MacOS/ferox"
-          chmod +x "$APP/Contents/MacOS/ferox"
-          cat > "$APP/Contents/Info.plist" << EOF
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict>
-            <key>CFBundleExecutable</key><string>ferox</string>
-            <key>CFBundleIdentifier</key><string>com.shinseiryu.ferox</string>
-            <key>CFBundleName</key><string>Ferox</string>
-            <key>CFBundleDisplayName</key><string>Ferox</string>
-            <key>CFBundleVersion</key><string>$VERSION</string>
-            <key>CFBundleShortVersionString</key><string>$VERSION</string>
-            <key>CFBundlePackageType</key><string>APPL</string>
-            <key>NSHighResolutionCapable</key><true/>
-            <key>LSMinimumSystemVersion</key><string>11.0</string>
-          </dict></plist>
-          EOF
-          hdiutil create \
-            -volname "Ferox" \
-            -srcfolder "$APP" \
-            -ov -format UDZO \
-            ferox-macos-universal.dmg
-
-      - uses: softprops/action-gh-release@v2
-        with:
-          files: ferox-macos-universal.dmg
+  # macOS is out of scope for this fork for now (GitHub macOS runners were never
+  # acquired). The universal .dmg job is in git history: release.yml at 0ef2597.
 
   # ── Linux x64 ────────────────────────────────────────────────────────────────
   build-linux:
