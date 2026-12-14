@@ -34,7 +34,8 @@ after merging a new upstream release, restart at `<new base>+shinsei.1`.
 - **SSH**: russh 0.44
 - **Config**: serde + toml
 - **Export**: serde_json + manuel CSV + INSERT (`db/query.rs::insert_statements`)
-- **File Dialog**: rfd 0.14 (native OS diyaloğu)
+- **File Dialog**: rfd 0.18 (native OS diyaloğu; Linux'ta XDG portal, sistem libdbus'ı runtime'da yüklenir, yoksa zenity).
+  0.14 → 0.18: 0.14'ün çektiği `ashpd` 0.8 güncel Rust'ta (≥1.100) derlenmiyor; `zbus` yığını da gitti (~1.5 MB daha küçük)
 - **SQL Highlighting**: sıfırdan yazılmış tokenizer — `src/ui/syntax.rs` (syntect yok)
 - **i18n**: sıfırdan yazılmış — `src/i18n.rs` (sıfır bağımlılık)
 

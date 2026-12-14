@@ -48,7 +48,7 @@ thiserror = "1"
 
 
 # Native file dialog
-rfd = "0.14"
+rfd = "0.18"
 
 # SSH tunnel
 russh = "0.44"

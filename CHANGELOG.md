@@ -12,6 +12,7 @@ Fork release (shinseiryu/ferox), based on upstream 0.3.2.
 - Result grid: the active cell (the target of Ctrl+C and the filter menu) is outlined
 
 ### Fixed
+- Linux build on current Rust: `rfd` 0.14 → 0.18. The old version pulled in `ashpd` 0.8, which no longer compiles (never-type fallback change); the new one talks to the XDG portal through the system libdbus, dropping the `zbus` stack — release binary ~1.5 MB smaller
 - Text cells that look like numbers keep their original characters: `000010`, `+10`, `1e5`, `0.10` and integers beyond i64 are no longer reformatted (`000010` used to show as `10`)
 - Browse filter builder quotes non-canonical numbers (`= '000010'`)
 - Result sorting is a consistent total order and sorts number-like text numerically, so `numeric(p,s)` columns sort correctly (mixed Float/Text cells could order inconsistently)
