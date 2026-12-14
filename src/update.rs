@@ -9,7 +9,18 @@ use std::time::Duration;
 
 use anyhow::{bail, Result};
 
-const LATEST_RELEASE_API: &str = "https://api.github.com/repos/frkdrgt/ferox/releases/latest";
+/// Releases come from the shinseiryu fork, versioned `<upstream>+shinsei.<n>`
+/// (e.g. `0.3.2+shinsei.1`): upstream's base version plus a fork revision.
+const LATEST_RELEASE_API: &str = "https://api.github.com/repos/shinseiryu/ferox/releases/latest";
+const RELEASES_PAGE: &str = "https://github.com/shinseiryu/ferox/releases";
+
+/// This build's version, e.g. `0.3.2+shinsei.1`.
+pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Upstream release a fork version is based on: `0.3.2+shinsei.1` → `0.3.2`.
+pub fn upstream_base(version: &str) -> &str {
+    version.split('+').next().unwrap_or(version)
+}
 
 #[derive(Debug, Clone)]
 pub struct ReleaseInfo {
@@ -32,7 +43,7 @@ pub fn spawn_check(ctx: egui::Context) -> Receiver<CheckResult> {
             Err(e) => Err(e.to_string()),
         };
         let result = result.map(|latest| {
-            is_newer(&latest.version, env!("CARGO_PKG_VERSION")).then_some(latest)
+            is_newer(&latest.version, CURRENT_VERSION).then_some(latest)
         });
         let _ = tx.send(result);
         ctx.request_repaint();
@@ -64,7 +75,7 @@ async fn fetch_latest() -> Result<ReleaseInfo> {
         version: tag.trim_start_matches('v').to_owned(),
         url: json["html_url"]
             .as_str()
-            .unwrap_or("https://github.com/frkdrgt/ferox/releases")
+            .unwrap_or(RELEASES_PAGE)
             .to_owned(),
     })
 }
@@ -80,9 +91,20 @@ pub fn parse_version(s: &str) -> Option<(u64, u64, u64)> {
     Some((major, minor, patch))
 }
 
+/// Fork revision from build metadata: `0.3.2+shinsei.4` → 4. No (or
+/// unparseable) metadata → 0, so a fork build sorts after its upstream base.
+fn fork_revision(s: &str) -> u64 {
+    s.split_once('+')
+        .and_then(|(_, meta)| meta.rsplit('.').next())
+        .and_then(|n| n.parse().ok())
+        .unwrap_or(0)
+}
+
+/// Upstream base version first, then the fork revision: `0.3.3+shinsei.1` is
+/// newer than `0.3.2+shinsei.9`, and `0.3.2+shinsei.2` newer than `+shinsei.1`.
 pub fn is_newer(latest: &str, current: &str) -> bool {
     match (parse_version(latest), parse_version(current)) {
-        (Some(l), Some(c)) => l > c,
+        (Some(l), Some(c)) => (l, fork_revision(latest)) > (c, fork_revision(current)),
         _ => false,
     }
 }
@@ -106,7 +128,7 @@ mod tests {
     async fn fetches_latest_release() {
         let r = fetch_latest().await.expect("GitHub request failed");
         assert!(parse_version(&r.version).is_some(), "bad version {:?}", r.version);
-        assert!(r.url.starts_with("https://github.com/frkdrgt/ferox/releases"), "{}", r.url);
+        assert!(r.url.starts_with(RELEASES_PAGE), "{}", r.url);
     }
 
     #[test]
@@ -116,5 +138,23 @@ mod tests {
         assert!(!is_newer("v0.3.0", "0.3.0"));
         assert!(!is_newer("v0.2.9", "0.3.0"));
         assert!(!is_newer("garbage", "0.3.0"));
+    }
+
+    #[test]
+    fn upstream_base_strips_fork_suffix() {
+        assert_eq!(upstream_base("0.3.2+shinsei.1"), "0.3.2");
+        assert_eq!(upstream_base("0.3.2"), "0.3.2");
+    }
+
+    #[test]
+    fn compares_fork_revisions_after_the_upstream_base() {
+        assert_eq!(parse_version("v0.3.2+shinsei.1"), Some((0, 3, 2)));
+        assert!(is_newer("v0.3.2+shinsei.2", "0.3.2+shinsei.1"));
+        assert!(is_newer("v0.3.2+shinsei.10", "0.3.2+shinsei.9"));
+        assert!(is_newer("v0.3.3+shinsei.1", "0.3.2+shinsei.9"));
+        assert!(is_newer("v0.3.2+shinsei.1", "0.3.2"));
+        assert!(!is_newer("v0.3.2+shinsei.1", "0.3.2+shinsei.1"));
+        assert!(!is_newer("v0.3.2", "0.3.2+shinsei.1"));
+        assert!(!is_newer("v0.3.2+shinsei.9", "0.3.3+shinsei.1"));
     }
 }

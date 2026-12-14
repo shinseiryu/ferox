@@ -14,8 +14,10 @@
 **A blazing-fast PostgreSQL client built in Rust.**
 *No Electron. No JVM. No bloat.*
 
-[![Build](https://img.shields.io/github/actions/workflow/status/frkdrgt/ferox/release.yml?style=flat-square&logo=github)](https://github.com/frkdrgt/ferox/actions)
-[![Release](https://img.shields.io/github/v/release/frkdrgt/ferox?style=flat-square&color=orange)](https://github.com/frkdrgt/ferox/releases)
+<sub>This is a fork of <a href="https://github.com/frkdrgt/ferox">frkdrgt/ferox</a>. Fork releases are versioned <code>&lt;upstream&gt;+shinsei.&lt;n&gt;</code>.</sub>
+
+[![Build](https://img.shields.io/github/actions/workflow/status/shinseiryu/ferox/release.yml?style=flat-square&logo=github)](https://github.com/shinseiryu/ferox/actions)
+[![Release](https://img.shields.io/github/v/release/shinseiryu/ferox?style=flat-square&color=orange)](https://github.com/shinseiryu/ferox/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 [![Rust](https://img.shields.io/badge/rust-1.88+-orange?style=flat-square&logo=rust)](https://www.rust-lang.org)
 
@@ -161,7 +163,7 @@ on connect/save, never per-frame).*
 
 ### Pre-built binaries
 
-Download the latest release for your platform from the [Releases page](https://github.com/frkdrgt/ferox/releases).
+Download the latest release for your platform from the [Releases page](https://github.com/shinseiryu/ferox/releases).
 
 | Platform | File | Format |
 |----------|------|--------|
@@ -191,7 +193,7 @@ chmod +x ferox
 
 ```bash
 # Prerequisites: Rust 1.88+ (https://rustup.rs)
-git clone https://github.com/frkdrgt/ferox.git
+git clone https://github.com/shinseiryu/ferox.git
 cd ferox
 cargo build --release
 ```

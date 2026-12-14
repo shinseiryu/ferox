@@ -1,12 +1,12 @@
 [package]
 name = "ferox-pg"
-version = "0.3.2"
+version = "0.3.2+shinsei.1"
 edition = "2024"
 description = "Blazing-fast lightweight PostgreSQL client built in Rust"
 authors = ["frkdrgt"]
 license = "MIT"
-repository = "https://github.com/frkdrgt/ferox"
-homepage = "https://github.com/frkdrgt/ferox"
+repository = "https://github.com/shinseiryu/ferox"
+homepage = "https://github.com/shinseiryu/ferox"
 keywords = ["postgresql", "postgres", "database", "client", "gui"]
 categories = ["database", "gui"]
 

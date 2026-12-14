@@ -1315,7 +1315,7 @@ dependencies = [
 
 [[package]]
 name = "ferox-pg"
-version = "0.3.2"
+version = "0.3.2+shinsei.1"
 dependencies = [
  "ab_glyph",
  "aes 0.8.4",

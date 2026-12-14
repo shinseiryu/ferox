@@ -703,11 +703,19 @@ impl I18n {
     pub fn lbl_null_color(&self) -> &'static str { self.t("NULL cell color", "NULL hücre rengi") }
     pub fn menu_about(&self) -> &'static str { self.t("About", "Hakkında") }
     pub fn about_version(&self) -> &'static str { self.t("Version", "Sürüm") }
-    pub fn about_repository(&self) -> &'static str { self.t("Repository", "Kaynak Kod") }
+    /// "Version 0.3.2+shinsei.1 · based on upstream 0.3.2"
+    pub fn about_version_line(&self, version: &str, upstream: &str) -> String {
+        match self.0 {
+            Lang::En => format!("Version {version} · based on upstream {upstream}"),
+            Lang::Tr => format!("Sürüm {version} · ana proje sürümü {upstream}"),
+        }
+    }
+    pub fn about_fork_repo(&self) -> &'static str { self.t("Fork", "Fork") }
+    pub fn about_upstream_repo(&self) -> &'static str { self.t("Upstream", "Ana proje") }
     pub fn about_desc(&self) -> &'static str {
         self.t(
-            "Blazing-fast lightweight PostgreSQL client built in Rust",
-            "Rust ile yazılmış hızlı ve hafif PostgreSQL istemcisi",
+            "Blazing-fast lightweight PostgreSQL client built in Rust.\nThis is a community fork of ferox by frkdrgt.",
+            "Rust ile yazılmış hızlı ve hafif PostgreSQL istemcisi.\nfrkdrgt'nin ferox projesinin bir topluluk fork'udur.",
         )
     }
 

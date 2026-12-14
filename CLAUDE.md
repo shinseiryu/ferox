@@ -13,6 +13,19 @@ değeri arttı) — ama gelecekte RAM/boyut bütçesi tekrar gündeme gelirse il
 
 Not: Cargo paket adı `ferox-pg` (crates.io yayını için, v0.2.9'da yeniden adlandırıldı); binary adı hâlâ `ferox`.
 
+## Fork & Versioning
+This repo is the `shinseiryu/ferox` fork of upstream `frkdrgt/ferox`. Fork releases are versioned
+`<upstream base>+shinsei.<n>` (SemVer build metadata), e.g. `0.3.2+shinsei.1`, `+shinsei.2`, …;
+after merging a new upstream release, restart at `<new base>+shinsei.1`.
+- Release: bump `version` in `Cargo.toml`, add `RELEASE_NOTES_v<version>.md` (the Windows job in
+  `release.yml` fails without it) and a CHANGELOG entry, then push the tag `v<version>`
+- `update.rs` checks `shinseiryu/ferox` releases; `is_newer()` compares the upstream base first,
+  then the `+shinsei.<n>` revision
+- macOS `.app` version keys drop the `+…` suffix (Apple requires numeric); bundle ID `com.shinseiryu.ferox`
+- crates.io name `ferox-pg` belongs to upstream — the fork is not published there
+- Version string: `update::CURRENT_VERSION`; `ferox --version` / `-V` prints it and exits before the logger
+  starts (`main.rs`; on Windows it first attaches to the parent console — GUI subsystem has no stdout)
+
 ## Tech Stack
 - **GUI**: egui 0.29 + eframe (immediate-mode, pure Rust; `accesskit` devre dışı)
 - **DB Driver**: tokio-postgres 0.7 (async, pure Rust; `simple_query` text protokol)

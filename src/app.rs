@@ -1054,7 +1054,10 @@ impl PgClientApp {
                     ui.add_space(2.0);
                     // Version
                     ui.label(
-                        egui::RichText::new(format!("{} {}", i18n.about_version(), env!("CARGO_PKG_VERSION")))
+                        egui::RichText::new(i18n.about_version_line(
+                            crate::update::CURRENT_VERSION,
+                            crate::update::upstream_base(crate::update::CURRENT_VERSION),
+                        ))
                             .small()
                             .color(egui::Color32::from_gray(150)),
                     );
@@ -1067,20 +1070,25 @@ impl PgClientApp {
                     ui.add_space(8.0);
                     ui.separator();
                     ui.add_space(6.0);
-                    // Repository
-                    ui.horizontal(|ui| {
-                        ui.label(
-                            egui::RichText::new(format!("{}:", i18n.about_repository()))
-                                .small()
-                                .color(egui::Color32::from_gray(130)),
-                        );
-                        ui.hyperlink_to(
-                            egui::RichText::new("github.com/frkdrgt/ferox")
-                                .small()
-                                .color(egui::Color32::from_rgb(78, 159, 222)),
-                            "https://github.com/frkdrgt/ferox",
-                        );
-                    });
+                    // Fork + upstream repositories
+                    for (label, text, url) in [
+                        (i18n.about_fork_repo(), "github.com/shinseiryu/ferox", "https://github.com/shinseiryu/ferox"),
+                        (i18n.about_upstream_repo(), "github.com/frkdrgt/ferox", "https://github.com/frkdrgt/ferox"),
+                    ] {
+                        ui.horizontal(|ui| {
+                            ui.label(
+                                egui::RichText::new(format!("{label}:"))
+                                    .small()
+                                    .color(egui::Color32::from_gray(130)),
+                            );
+                            ui.hyperlink_to(
+                                egui::RichText::new(text)
+                                    .small()
+                                    .color(egui::Color32::from_rgb(78, 159, 222)),
+                                url,
+                            );
+                        });
+                    }
                     ui.add_space(10.0);
                     if ui.button(i18n.btn_close()).clicked() {
                         self.show_about = false;
